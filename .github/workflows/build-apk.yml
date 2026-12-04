@@ -1,0 +1,145 @@
+name: Build Android APK and Windows app
+
+# Builds the Android release APK and the Windows desktop app
+# (Flutter + Rust core via cargokit) and uploads both as artifacts.
+# Tagged builds also attach both files to the GitHub Release.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  # Keep in sync with .fvmrc
+  FLUTTER_VERSION: "3.41.9"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Flutter
+        uses: flutter-actions/setup-flutter@v4
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: Set up Rust
+        # Version and components come from rust-toolchain.toml.
+        run: rustup toolchain install --profile minimal
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Dart dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Generate signing keystore
+        # A throwaway key so the release APK is installable without repo secrets.
+        # For Play Store / production builds, replace this with your own
+        # key.properties and keystore from repository secrets.
+        run: |
+          keytool -genkeypair -v \
+            -keystore app/android/app/upload-keystore.jks \
+            -storetype JKS \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias upload \
+            -storepass localsend \
+            -keypass localsend \
+            -dname "CN=LocalSend CI, OU=CI, O=LocalSend, L=NA, ST=NA, C=NA"
+          cat > app/android/key.properties <<'EOF'
+          storePassword=localsend
+          keyPassword=localsend
+          keyAlias=upload
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Build release APK
+        # Cargokit compiles packages/core for the Android ABIs as part of this.
+        working-directory: app
+        run: flutter build apk --release
+
+      - name: Upload APK as artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: localsend-android-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Upload APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/build/app/outputs/flutter-apk/app-release.apk
+
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Fix long file paths
+        run: git config --system core.longpaths true
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: Set up Rust
+        # Version and components come from rust-toolchain.toml.
+        run: rustup toolchain install --profile minimal
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      # Required by the CMake install step (app/windows/CMakeLists.txt installs localsend_msix_helper.msix)
+      - name: Build MSIX helper
+        run: |
+          $makepri = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\makepri.exe' | Select-Object -Last 1
+          & $makepri.FullName new /pr support\build\msix\content /cf support\build\msix\priconfig.xml /mn support\build\msix\content\AppxManifest.xml /of support\build\msix\content\resources.pri /o
+          & 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\makeappx.exe' pack /o /d support\build\msix\content /nv /p app\windows\localsend_msix_helper.msix
+
+      - name: Install Dart dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Build Windows app
+        # Cargokit compiles packages/core for Windows as part of this.
+        working-directory: app
+        run: flutter build windows
+
+      - name: Package Windows app
+        shell: pwsh
+        run: |
+          Compress-Archive -Path 'app\build\windows\x64\runner\Release\*' -DestinationPath 'LocalSend-windows-x64.zip' -Force
+
+      - name: Upload Windows app as artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: localsend-windows-x64
+          path: LocalSend-windows-x64.zip
+          if-no-files-found: error
+
+      - name: Upload Windows app to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: LocalSend-windows-x64.zip
