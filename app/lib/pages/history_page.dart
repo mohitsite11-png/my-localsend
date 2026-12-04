@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -84,8 +85,7 @@ class HistoryPage extends StatelessWidget {
       );
     });
 
-    // ignore: unawaited_futures
-    context.push(() => ReceivePage(vm));
+    unawaited(context.push(() => ReceivePage(vm)));
   }
 
   @override
