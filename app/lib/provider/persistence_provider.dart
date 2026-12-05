@@ -64,6 +64,7 @@ const _windowOffsetY = 'ls_window_offset_y';
 const _windowWidth = 'ls_window_width';
 const _windowHeight = 'ls_window_height';
 const _saveWindowPlacement = 'ls_save_window_placement';
+const _windowMaximized = 'ls_window_maximized';
 const _alwaysOnTop = 'ls_always_on_top';
 
 // Settings
@@ -558,6 +559,14 @@ class PersistenceService {
   bool getSaveWindowPlacement() {
     if (!checkPlatformIsNotWaylandDesktop()) return false;
     return _prefs.getBool(_saveWindowPlacement) ?? true;
+  }
+
+  Future<void> setWindowMaximized(bool maximized) async {
+    await _prefs.setBool(_windowMaximized, maximized);
+  }
+
+  bool getWindowMaximized() {
+    return _prefs.getBool(_windowMaximized) ?? false;
   }
 
   Future<void> setAlwaysOnTop(bool alwaysOnTop) async {

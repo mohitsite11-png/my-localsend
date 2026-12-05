@@ -89,9 +89,14 @@ class _WindowWatcherState extends State<WindowWatcher> with WindowListener, Refe
 
   @override
   Future<void> onWindowClose() async {
+    final maximized = checkPlatformIsDesktop() && await windowManager.isMaximized();
     final windowOffset = await windowManager.getPosition();
     final windowSize = await windowManager.getSize();
-    await _dimensionsController?.storeDimensions(windowOffset: windowOffset, windowSize: windowSize);
+    await _dimensionsController?.storeDimensions(
+      windowOffset: windowOffset,
+      windowSize: windowSize,
+      maximized: maximized,
+    );
 
     if (!checkPlatformIsDesktop()) {
       return;

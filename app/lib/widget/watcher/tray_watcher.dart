@@ -1,8 +1,11 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:localsend_app/provider/persistence_provider.dart';
+import 'package:localsend_app/provider/window_dimensions_provider.dart';
 import 'package:localsend_app/util/native/exit_helper.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
 import 'package:localsend_app/util/native/tray_helper.dart';
+import 'package:refena_flutter/refena_flutter.dart';
 import 'package:tray_manager/tray_manager.dart';
 
 class TrayWatcher extends StatefulWidget {
@@ -54,6 +57,7 @@ class _TrayWatcherState extends State<TrayWatcher> with TrayListener {
         await showFromTray();
         break;
       case TrayEntry.close:
+        await persistCurrentWindowState(RefenaScope.defaultRef.read(persistenceProvider));
         await exitApp();
       default:
     }

@@ -624,6 +624,24 @@ class MockPersistenceService extends _i1.Mock implements _i4.PersistenceService 
           as bool);
 
   @override
+  _i5.Future<void> setWindowMaximized(bool? maximized) =>
+      (super.noSuchMethod(
+            Invocation.method(#setWindowMaximized, [maximized]),
+            returnValue: _i5.Future<void>.value(),
+            returnValueForMissingStub: _i5.Future<void>.value(),
+          )
+          as _i5.Future<void>);
+
+  @override
+  bool getWindowMaximized() =>
+      (super.noSuchMethod(
+            Invocation.method(#getWindowMaximized, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   _i5.Future<void> setEnableAnimations(bool? enableAnimations) =>
       (super.noSuchMethod(
             Invocation.method(#setEnableAnimations, [enableAnimations]),

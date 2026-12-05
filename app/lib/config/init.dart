@@ -135,7 +135,9 @@ Future<RefenaContainer> preInit(List<String> args) async {
     if (checkPlatformIsNotWaylandDesktop()) {
       await windowManager.setAlwaysOnTop(persistenceService.getAlwaysOnTop());
     }
-    await WindowDimensionsController(persistenceService).initDimensionsConfiguration();
+    final windowDimensions = WindowDimensionsController(persistenceService);
+    await windowDimensions.initDimensionsConfiguration();
+
     if (args.contains(startHiddenFlag)) {
       // keep this app hidden
       startHidden = true;
@@ -144,9 +146,12 @@ Future<RefenaContainer> preInit(List<String> args) async {
     }
 
     if (startHidden) {
+      // Apply the startup window state first so the window is already
+      // maximized when it gets shown from the tray later.
+      await _applyStartupWindowState(windowDimensions);
       unawaited(hideToTray());
     } else {
-      unawaited(showFromTray());
+      unawaited(_showWindowOnStartup(windowDimensions));
     }
 
     if (defaultTargetPlatform == TargetPlatform.macOS) {
@@ -203,6 +208,30 @@ Future<RefenaContainer> preInit(List<String> args) async {
 }
 
 StreamSubscription? _sharedMediaSubscription;
+
+/// Shows the main window and applies the platform startup state.
+/// On Windows the app always opens maximized; other platforms restore the
+/// maximized state that was saved on the last close.
+Future<void> _showWindowOnStartup(WindowDimensionsController dimensions) async {
+  await showFromTray();
+  await _applyStartupWindowState(dimensions);
+}
+
+/// Maximizes the window on startup when the platform requires it.
+/// The current (normal) bounds are persisted first so that "restore down"
+/// brings back the last size instead of the maximized one.
+Future<void> _applyStartupWindowState(WindowDimensionsController dimensions) async {
+  if (!dimensions.shouldMaximizeOnStartup) return;
+
+  try {
+    final size = await windowManager.getSize();
+    final position = await windowManager.getPosition();
+    await dimensions.storeDimensions(windowOffset: position, windowSize: size, maximized: false);
+    await windowManager.maximize();
+  } catch (e) {
+    _logger.warning('Maximizing window on startup failed', e);
+  }
+}
 
 /// Will be called when home page has been initialized
 Future<void> postInit(BuildContext context, Ref ref, bool appStart) async {
