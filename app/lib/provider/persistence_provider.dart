@@ -97,6 +97,7 @@ const _createChecksums = 'ls_create_checksums';
 const _verifyChecksums = 'ls_verify_checksums';
 const _advancedSettingsKey = 'ls_advanced_settings';
 const _whatsNewKey = 'ls_whats_new';
+const _windowsQuickSaveDefault = 'ls_windows_quick_save_default';
 
 final persistenceProvider = Provider<PersistenceService>((ref) {
   throw Exception('persistenceProvider not initialized');
@@ -156,6 +157,17 @@ class PersistenceService {
       } else {
         throw Exception('Could not initialize SharedPreferences');
       }
+    }
+
+    // Windows acts as a companion for the phone's typing bar: Quick Save
+    // (auto-accept) is the expected default. Promote the old "favorites only"
+    // default once, but never override a deliberate "off".
+    if (checkPlatform([TargetPlatform.windows]) && !(prefs.getBool(_windowsQuickSaveDefault) ?? false)) {
+      final currentMode = prefs.getString(_quickSave);
+      if (currentMode == null || currentMode == QuickSaveMode.paired.name) {
+        await prefs.setString(_quickSave, QuickSaveMode.on.name);
+      }
+      await prefs.setBool(_windowsQuickSaveDefault, true);
     }
 
     // Locale configuration upon persistence initialisation to prevent unlocalised Alias generation
@@ -459,7 +471,8 @@ class PersistenceService {
 
   QuickSaveMode getQuickSave() {
     final value = _prefs.getString(_quickSave);
-    return QuickSaveMode.values.firstWhereOrNull((mode) => mode.name == value) ?? QuickSaveMode.paired;
+    return QuickSaveMode.values.firstWhereOrNull((mode) => mode.name == value) ??
+        (checkPlatform([TargetPlatform.windows]) ? QuickSaveMode.on : QuickSaveMode.paired);
   }
 
   Future<void> setQuickSave(QuickSaveMode mode) async {

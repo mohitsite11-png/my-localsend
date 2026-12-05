@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -52,6 +53,9 @@ class _SendMessageBarState extends State<SendMessageBar> {
         _imageBytes = data;
         _imageExtension = _extensionForMimeType(content.mimeType);
       });
+      // Quick-clipboard behavior: send the pasted screenshot right away instead
+      // of leaving it in the chip and waiting for a manual tap on send.
+      unawaited(_send());
       return;
     }
 

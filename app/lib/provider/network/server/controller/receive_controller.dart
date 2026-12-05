@@ -131,12 +131,40 @@ class ReceiveController {
           statuses: {for (final file in files.values) file.id: FileStatus.queue},
         );
 
-    bool quickSave = settings.quickSave && server.getState().session?.isMessageRequest != true;
-    final quickSaveFromFavorites = settings.quickSaveFromFavorites && server.getState().session?.isMessageRequest != true;
+    final currentSession = server.getState().session;
+
+    // Windows is used as a companion for the phone's typing bar: text messages
+    // and clipboard images must be accepted silently, without the
+    // "sent you a message / Verify / Copy" screen, and land on the clipboard.
+    if (checkPlatform([TargetPlatform.windows]) && currentSession != null) {
+      if (currentSession.isMessageRequest) {
+        final message = currentSession.message;
+        final senderAlias = currentSession.senderAlias;
+        // acceptFileRequest({}) closes the session and answers the sender with 204.
+        await acceptFileRequest({});
+        if (message != null) {
+          unawaited(copyTextToSystemClipboard(message));
+          await _recordReceivedMessage(message: message, senderAlias: senderAlias);
+        }
+        return;
+      }
+
+      if (_isClipboardImageSession(currentSession)) {
+        // The typing bar names pasted screenshots "clipboard_*". Accept them in
+        // the background; onFileUploadResult copies the image to the clipboard.
+        await acceptFileRequest({
+          for (final f in currentSession.files.values) f.file.id: f.file.fileName,
+        });
+        return;
+      }
+    }
+
+    bool quickSave = settings.quickSave && currentSession?.isMessageRequest != true;
+    final quickSaveFromFavorites = settings.quickSaveFromFavorites && currentSession?.isMessageRequest != true;
     if (quickSaveFromFavorites && senderFavorite != null) {
       quickSave = true;
     }
-    if (server.getState().webUpload && settings.receiveViaLinkAutoAccept && server.getState().session?.isMessageRequest != true) {
+    if (server.getState().webUpload && settings.receiveViaLinkAutoAccept && currentSession?.isMessageRequest != true) {
       // The upload page (receive via link) is being served and requests should be accepted automatically.
       quickSave = true;
     }
@@ -163,7 +191,7 @@ class ReceiveController {
       await showFromTray();
     }
 
-    final message = server.getState().session?.message;
+    final message = currentSession?.message;
     if (message != null) {
       if (checkPlatformIsDesktop()) {
         // Make received messages available for an immediate Ctrl+V.
@@ -171,21 +199,7 @@ class ReceiveController {
       }
 
       // Message already received
-      await server.ref
-          .redux(receiveHistoryProvider)
-          .dispatchAsync(
-            AddHistoryEntryAction(
-              entryId: const Uuid().v4(),
-              fileName: message,
-              fileType: FileType.text,
-              path: null,
-              savedToGallery: false,
-              isMessage: true,
-              fileSize: utf8.encode(message).length,
-              senderAlias: server.getState().session!.senderAlias,
-              timestamp: DateTime.now().toUtc(),
-            ),
-          );
+      await _recordReceivedMessage(message: message, senderAlias: currentSession!.senderAlias);
     }
 
     final receiveProvider = ViewProvider((ref) {
@@ -240,6 +254,35 @@ class ReceiveController {
 
     // ignore: use_build_context_synchronously, unawaited_futures
     Routerino.context.push(() => ReceivePage(receiveProvider));
+  }
+
+  /// A single image sent from the phone's typing bar is named "clipboard_*".
+  /// Those are meant for Ctrl+V, so they never need a confirmation prompt.
+  bool _isClipboardImageSession(ReceiveSessionState session) {
+    if (session.files.length != 1) {
+      return false;
+    }
+    final file = session.files.values.single.file;
+    return file.fileType == FileType.image && file.fileName.toLowerCase().startsWith('clipboard_');
+  }
+
+  /// Stores a received inline message in the receive history.
+  Future<void> _recordReceivedMessage({required String message, required String senderAlias}) async {
+    await server.ref
+        .redux(receiveHistoryProvider)
+        .dispatchAsync(
+          AddHistoryEntryAction(
+            entryId: const Uuid().v4(),
+            fileName: message,
+            fileType: FileType.text,
+            path: null,
+            savedToGallery: false,
+            isMessage: true,
+            fileSize: utf8.encode(message).length,
+            senderAlias: senderAlias,
+            timestamp: DateTime.now().toUtc(),
+          ),
+        );
   }
 
   /// An accepted file started being uploaded.
@@ -434,6 +477,12 @@ class ReceiveController {
           quickSave = true;
         }
       }
+      // A clipboard image was already accepted silently above; always close the
+      // session afterwards and never open the "open file" dialog.
+      final silentWindowsClipboard = checkPlatform([TargetPlatform.windows]) && _isClipboardImageSession(session);
+      if (silentWindowsClipboard) {
+        quickSave = true;
+      }
       if (quickSave) {
         // close the session **after** the response has been sent
         Future.delayed(Duration.zero, () {
@@ -444,7 +493,7 @@ class ReceiveController {
           Routerino.context.pushRootImmediately(() => const HomePage(initialTab: HomeTab.receive, appStart: false));
 
           // open the dialog to open file instantly
-          if (filePath != null && filePath.isNotEmpty) {
+          if (filePath != null && filePath.isNotEmpty && !silentWindowsClipboard) {
             // ignore: discarded_futures
             OpenFileDialog.open(
               Routerino.context, // ignore: use_build_context_synchronously
