@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -77,12 +78,21 @@ class ReceiveController {
     }
 
     final settings = server.ref.read(settingsProvider);
-    final destinationDir = settings.destination ?? await getDefaultDestinationDirectory();
+    var destinationDir = settings.destination ?? await getDefaultDestinationDirectory();
     final cacheDir = await getCacheDirectory();
     final sessionId = event.sessionId;
     final files = {
       for (final entry in event.files.entries) entry.key: entry.value.toDart(),
     };
+
+    // Screenshots pasted from the phone's typing bar are saved to a dedicated
+    // folder on Windows, so they never mix with normal downloads.
+    if (checkPlatform([TargetPlatform.windows]) && files.length == 1) {
+      final only = files.values.single;
+      if (only.fileType == FileType.image && only.fileName.toLowerCase().startsWith('clipboard_')) {
+        destinationDir = await _windowsScreenshotsDirectory() ?? destinationDir;
+      }
+    }
 
     // Never use the self-reported fingerprint in the JSON payload: the server provides
     // the one proven by the sender's mTLS certificate (or, with encryption disabled, the
@@ -264,6 +274,21 @@ class ReceiveController {
     }
     final file = session.files.values.single.file;
     return file.fileType == FileType.image && file.fileName.toLowerCase().startsWith('clipboard_');
+  }
+
+  /// Destination for screenshots pasted from the phone's typing bar on Windows.
+  /// Falls back to the normal destination when the folder cannot be created.
+  Future<String?> _windowsScreenshotsDirectory() async {
+    try {
+      final dir = Directory(r'D:\programs\Screenshots');
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      return dir.path;
+    } catch (e) {
+      _logger.warning('Could not create the screenshots folder', e);
+      return null;
+    }
   }
 
   /// Stores a received inline message in the receive history.

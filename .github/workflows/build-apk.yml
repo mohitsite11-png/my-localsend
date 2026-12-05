@@ -5,6 +5,16 @@ name: Build Android APK and Windows app
 # Tagged builds also attach both files to the GitHub Release.
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'What to build'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - windows-only
+          - android-only
   push:
     tags:
       - 'v*'
@@ -19,6 +29,7 @@ env:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'android-only'
 
     steps:
       - name: Checkout repository
@@ -89,6 +100,7 @@ jobs:
 
   build-windows:
     runs-on: windows-latest
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'windows-only'
 
     steps:
       - name: Fix long file paths
