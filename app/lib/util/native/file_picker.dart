@@ -64,6 +64,17 @@ enum FilePickerOption {
     }
   }
 
+  /// The options displayed as big buttons in the Send tab.
+  /// Android only shows the primary row because text and clipboard input
+  /// moved into the message bar below the buttons.
+  static List<FilePickerOption> getTabOptionsForPlatform() {
+    final options = getOptionsForPlatform();
+    if (checkPlatform([TargetPlatform.android])) {
+      return options.take(3).toList(growable: false);
+    }
+    return options;
+  }
+
   /// Returns the options for the current platform.
   static List<FilePickerOption> getOptionsForPlatform() {
     if (checkPlatform([TargetPlatform.iOS])) {

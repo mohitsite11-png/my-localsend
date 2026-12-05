@@ -29,6 +29,7 @@ import 'package:localsend_app/widget/responsive_builder.dart';
 import 'package:localsend_app/widget/responsive_list_view.dart';
 import 'package:localsend_app/widget/responsive_wrap_view.dart';
 import 'package:localsend_app/widget/rotating_widget.dart';
+import 'package:localsend_app/widget/send_message_bar.dart';
 import 'package:localsend_isolates/model/device.dart';
 import 'package:localsend_isolates/model/session_status.dart';
 import 'package:localsend_isolates/util/file_size_helper.dart';
@@ -37,6 +38,7 @@ import 'package:routerino/routerino.dart';
 
 const _horizontalPadding = 15.0;
 final pickerOptions = FilePickerOption.getOptionsForPlatform();
+final tabPickerOptions = FilePickerOption.getTabOptionsForPlatform();
 
 class SendTab extends StatelessWidget {
   const SendTab();
@@ -67,7 +69,7 @@ class SendTab extends StatelessWidget {
                 outerVerticalPadding: 10,
                 childPadding: 10,
                 minChildWidth: buttonWidth,
-                children: pickerOptions.map((option) {
+                children: tabPickerOptions.map((option) {
                   return BigButton(
                     icon: option.icon,
                     label: option.label,
@@ -81,6 +83,7 @@ class SendTab extends StatelessWidget {
                   );
                 }).toList(),
               ),
+              if (checkPlatform([TargetPlatform.android])) const SendMessageBar(),
             ] else ...[
               Card(
                 margin: const EdgeInsets.only(bottom: 10, left: _horizontalPadding, right: _horizontalPadding),

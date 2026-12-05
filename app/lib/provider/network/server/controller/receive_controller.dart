@@ -22,6 +22,7 @@ import 'package:localsend_app/provider/security_provider.dart';
 import 'package:localsend_app/provider/selection/selected_receiving_files_provider.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:localsend_app/provider/settings_provider.dart';
+import 'package:localsend_app/util/native/clipboard_helper.dart';
 import 'package:localsend_app/util/native/directories.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
 import 'package:localsend_app/util/native/tray_helper.dart';
@@ -164,6 +165,11 @@ class ReceiveController {
 
     final message = server.getState().session?.message;
     if (message != null) {
+      if (checkPlatformIsDesktop()) {
+        // Make received messages available for an immediate Ctrl+V.
+        unawaited(copyTextToSystemClipboard(message));
+      }
+
       // Message already received
       await server.ref
           .redux(receiveHistoryProvider)
@@ -368,6 +374,11 @@ class ReceiveController {
               timestamp: DateTime.now().toUtc(),
             ),
           );
+
+      if (checkPlatformIsDesktop() && fileType == FileType.image && filePath != null && filePath.isNotEmpty) {
+        // Make received images/screenshots available for an immediate Ctrl+V.
+        unawaited(copyImageFileToSystemClipboard(filePath));
+      }
     } else {
       server.ref.notifier(fileTransferProvider).setStatus(sessionId: event.sessionId, fileId: fileId, status: FileStatus.failed);
       server.setState(
