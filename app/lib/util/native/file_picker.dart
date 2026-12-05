@@ -82,10 +82,10 @@ enum FilePickerOption {
       return [
         FilePickerOption.file,
         FilePickerOption.media,
-        FilePickerOption.clipboard,
+        FilePickerOption.app,
         FilePickerOption.text,
         FilePickerOption.folder,
-        FilePickerOption.app,
+        FilePickerOption.clipboard,
       ];
     } else {
       // Desktop
