@@ -268,6 +268,24 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        int kc = event.getKeyCode();
+        if (kc == android.view.KeyEvent.KEYCODE_VOLUME_UP || kc == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+            // Phone ke volume button se PC ka volume (Windows media key) badlo
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && web != null) {
+                final int dir = (kc == android.view.KeyEvent.KEYCODE_VOLUME_UP) ? 1 : -1;
+                web.post(new Runnable() {
+                    @Override public void run() {
+                        web.evaluateJavascript("window.hwVol&&window.hwVol(" + dir + ")", null);
+                    }
+                });
+            }
+            return true;   // phone ka apna volume change mat karo
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     protected void onDestroy() {
         if (web != null) {
             web.destroy();
