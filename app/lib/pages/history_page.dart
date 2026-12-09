@@ -14,6 +14,7 @@ import 'package:localsend_app/widget/dialogs/history_clear_dialog.dart';
 import 'package:localsend_app/widget/file_thumbnail.dart';
 import 'package:localsend_app/widget/responsive_list_view.dart';
 import 'package:localsend_isolates/model/device.dart';
+import 'package:localsend_isolates/model/file_type.dart';
 import 'package:localsend_isolates/model/session_status.dart';
 import 'package:localsend_isolates/util/file_size_helper.dart';
 import 'package:path/path.dart' as path;
@@ -41,8 +42,15 @@ const _optionsAll = _EntryOption.values;
 final _optionsWithoutOpen = [_EntryOption.info, _EntryOption.delete];
 
 /// Permanent history of sent and received files and messages.
+///
+/// History is split into two views:
+/// - default ([photosOnly] = false): videos only
+/// - [photosOnly] = true: images, screenshots and text messages (no videos)
 class HistoryPage extends StatelessWidget {
-  const HistoryPage({super.key});
+  const HistoryPage({super.key, this.photosOnly = false});
+
+  /// When true, only non-video entries (images, screenshots, text) are shown.
+  final bool photosOnly;
 
   Future<void> _openFile(
     BuildContext context,
@@ -90,11 +98,15 @@ class HistoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entries = context.watch(receiveHistoryProvider);
+    final allEntries = context.watch(receiveHistoryProvider);
+    final entries = allEntries.where((entry) {
+      final isVideo = entry.fileType == FileType.video;
+      return photosOnly ? !isVideo : isVideo;
+    }).toList();
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(t.receiveHistoryPage.title),
+        title: Text(photosOnly ? 'Photos' : t.receiveHistoryPage.title),
       ),
       body: ResponsiveListView(
         padding: const EdgeInsets.symmetric(vertical: 20),
@@ -124,6 +136,20 @@ class HistoryPage extends StatelessWidget {
                   icon: const Icon(Icons.delete),
                   label: Text(t.receiveHistoryPage.deleteHistory),
                 ),
+                if (!photosOnly) ...[
+                  const SizedBox(width: 10),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.secondaryContainerIfDark,
+                      foregroundColor: Theme.of(context).colorScheme.onSecondaryContainerIfDark,
+                    ),
+                    onPressed: () {
+                      unawaited(context.push(() => const HistoryPage(photosOnly: true)));
+                    },
+                    icon: const Icon(Icons.image_outlined),
+                    label: const Text('Photos'),
+                  ),
+                ],
               ],
             ),
           ),

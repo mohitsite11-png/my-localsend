@@ -82,8 +82,9 @@ jobs:
 
       - name: Build release APK
         # Cargokit compiles packages/core for the Android ABIs as part of this.
+        # arm64 only: chhota APK (~50 MB) -> phone pe kam data lagega.
         working-directory: app
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64
 
       - name: Upload APK as artifact
         uses: actions/upload-artifact@v6
