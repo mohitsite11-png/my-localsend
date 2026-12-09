@@ -1,6 +1,7 @@
 package com.mohit.phoneremote;
 
 import android.app.Activity;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -79,7 +80,7 @@ public class MainActivity extends Activity {
         box.setPadding(dp(28), dp(28), dp(28), dp(28));
 
         TextView title = new TextView(this);
-        title.setText("Phone Remote");
+        title.setText("PC Controller");
         title.setTextColor(Color.parseColor("#dbe6f5"));
         title.setTextSize(26);
         title.setGravity(Gravity.CENTER);
@@ -111,6 +112,22 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams fieldParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         box.addView(input, fieldParams);
+
+        // clipboard me address ho to khud bhar do (saved nahi hai tab)
+        if (input.getText().length() == 0) {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                    CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                    String clip = cs == null ? "" : cs.toString().trim();
+                    if (clip.length() > 6 && clip.length() < 120
+                            && (clip.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}(:[0-9]{2,5})?")
+                                || clip.matches("https?://\\S+"))) {
+                        input.setText(clip);
+                    }
+                }
+            } catch (Exception ignored) { }
+        }
 
         Button connect = new Button(this);
         connect.setText("CONNECT");
