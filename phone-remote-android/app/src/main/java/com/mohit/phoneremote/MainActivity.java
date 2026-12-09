@@ -55,6 +55,12 @@ public class MainActivity extends Activity {
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        // system bars ka rang app ke background jaisa — white patti na dikhe
+        try {
+            getWindow().setStatusBarColor(Color.parseColor("#0E1116"));
+            getWindow().setNavigationBarColor(Color.parseColor("#0E1116"));
+        } catch (Exception ignored) { }
+
         String saved = prefs.getString("url", "");
         if (saved == null || saved.isEmpty()) {
             showSetup();
@@ -225,14 +231,11 @@ public class MainActivity extends Activity {
 
     private void hideBars() {
         View decor = getWindow().getDecorView();
-        if (Build.VERSION.SDK_INT >= 19) {
-            decor.setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        }
+        // Sirf navigation bar chhupao. Status bar ko content ke upar overlap mat karao,
+        // warna upar ka header/buttons kat jaate hain.
+        decor.setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 
     @Override
