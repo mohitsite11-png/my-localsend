@@ -230,12 +230,10 @@ public class MainActivity extends Activity {
     }
 
     private void hideBars() {
+        // Status + navigation bar dono visible rakho.
+        // Pehle immersive mode se app ke buttons phone ke nav-bar ke neeche chipak jaate the.
         View decor = getWindow().getDecorView();
-        // Sirf navigation bar chhupao. Status bar ko content ke upar overlap mat karao,
-        // warna upar ka header/buttons kat jaate hain.
-        decor.setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
     @Override
