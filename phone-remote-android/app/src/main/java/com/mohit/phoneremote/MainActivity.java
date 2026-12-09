@@ -55,11 +55,14 @@ public class MainActivity extends Activity {
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        // system bars ka rang app ke background jaisa — white patti na dikhe
+        // system bars ka rang — nav bar transparent (peeche content dikhe), icons safed
         try {
             getWindow().setStatusBarColor(Color.parseColor("#0E1116"));
-            getWindow().setNavigationBarColor(Color.parseColor("#0E1116"));
+            getWindow().setNavigationBarColor(Color.TRANSPARENT);
         } catch (Exception ignored) { }
+        if (Build.VERSION.SDK_INT >= 29) {
+            try { getWindow().setNavigationBarDividerColor(Color.TRANSPARENT); } catch (Exception ignored) { }
+        }
 
         String saved = prefs.getString("url", "");
         if (saved == null || saved.isEmpty()) {
@@ -230,10 +233,12 @@ public class MainActivity extends Activity {
     }
 
     private void hideBars() {
-        // Status + navigation bar dono visible rakho.
-        // Pehle immersive mode se app ke buttons phone ke nav-bar ke neeche chipak jaate the.
+        // Nav bar transparent overlay: 3 buttons (back/home/recents) hamesha visible,
+        // unke peeche app ka content dikhta rahe. Status bar normal (header kat na jaye).
         View decor = getWindow().getDecorView();
-        decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        decor.setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
     @Override
