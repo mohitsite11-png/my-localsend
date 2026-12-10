@@ -58,26 +58,34 @@ jobs:
         working-directory: app
         run: flutter pub get
 
-      - name: Generate signing keystore
-        # A throwaway key so the release APK is installable without repo secrets.
-        # For Play Store / production builds, replace this with your own
-        # key.properties and keystore from repository secrets.
+      - name: Set up signing keystore
+        # The PKCS12 key committed in the repo keeps the signature stable across
+        # builds, so a new APK installs over the old one (no uninstall, no loss
+        # of settings or history). Fallback: a throwaway keytool JKS.
         run: |
-          keytool -genkeypair -v \
-            -keystore app/android/app/upload-keystore.jks \
-            -storetype JKS \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -alias upload \
-            -storepass localsend \
-            -keypass localsend \
-            -dname "CN=LocalSend CI, OU=CI, O=LocalSend, L=NA, ST=NA, C=NA"
-          cat > app/android/key.properties <<'EOF'
+          if [ -f app/android/app/ci-upload-keystore.p12 ]; then
+            STORE_FILE=ci-upload-keystore.p12
+            STORE_TYPE=pkcs12
+          else
+            keytool -genkeypair -v \
+              -keystore app/android/app/upload-keystore.jks \
+              -storetype JKS \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias upload \
+              -storepass localsend \
+              -keypass localsend \
+              -dname "CN=LocalSend CI, OU=CI, O=LocalSend, L=NA, ST=NA, C=NA"
+            STORE_FILE=upload-keystore.jks
+            STORE_TYPE=jks
+          fi
+          cat > app/android/key.properties <<EOF
           storePassword=localsend
           keyPassword=localsend
           keyAlias=upload
-          storeFile=upload-keystore.jks
+          storeFile=$STORE_FILE
+          storeType=$STORE_TYPE
           EOF
 
       - name: Build release APK

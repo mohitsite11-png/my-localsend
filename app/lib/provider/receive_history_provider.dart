@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:localsend_app/model/persistence/receive_history_entry.dart';
 import 'package:localsend_app/provider/persistence_provider.dart';
 import 'package:localsend_isolates/model/file_type.dart';
@@ -18,10 +20,21 @@ class ReceiveHistoryService extends ReduxNotifier<List<ReceiveHistoryEntry>> {
 
   @override
   List<ReceiveHistoryEntry> init() => _persistence.getReceiveHistory();
+
+  /// Saves the history without blocking the state update.
+  void _save(List<ReceiveHistoryEntry> entries) {
+    unawaited(_persistence.setReceiveHistory(entries));
+  }
 }
 
 /// Adds a history entry.
-class AddHistoryEntryAction extends AsyncReduxAction<ReceiveHistoryService, List<ReceiveHistoryEntry>> {
+///
+/// Deliberately a *synchronous* action: finishing one transfer records all of
+/// its files in the same tick. Async actions commit their state after an
+/// `await`, so parallel dispatches each built their list from the same old
+/// state and the last one to land overwrote the others (6 files sent, only
+/// 1 shown in the history).
+class AddHistoryEntryAction extends ReduxAction<ReceiveHistoryService, List<ReceiveHistoryEntry>> {
   final String entryId;
   final String fileName;
   final FileType fileType;
@@ -47,7 +60,7 @@ class AddHistoryEntryAction extends AsyncReduxAction<ReceiveHistoryService, List
   });
 
   @override
-  Future<List<ReceiveHistoryEntry>> reduce() async {
+  List<ReceiveHistoryEntry> reduce() {
     if (!notifier._persistence.isSaveToHistory()) {
       return state;
     }
@@ -73,7 +86,7 @@ class AddHistoryEntryAction extends AsyncReduxAction<ReceiveHistoryService, List
       ),
       ...state,
     ].take(_maxHistoryEntries).toList();
-    await notifier._persistence.setReceiveHistory(updated);
+    notifier._save(updated);
     return updated;
   }
 }

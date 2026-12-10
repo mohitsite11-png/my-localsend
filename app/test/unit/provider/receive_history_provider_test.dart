@@ -27,7 +27,7 @@ void main() {
 
     final entry = _createEntry('1');
 
-    await service.dispatchAsync(
+    service.dispatch(
       AddHistoryEntryAction(
         entryId: entry.id,
         fileName: entry.fileName,
@@ -45,6 +45,41 @@ void main() {
     verify(persistenceService.setReceiveHistory([entry]));
   });
 
+  test('Should keep all entries added in the same tick', () {
+    final service = ReduxNotifier.test(
+      redux: ReceiveHistoryService(persistenceService),
+    );
+
+    // Regression test: one transfer with several files records every file in
+    // the same tick. When this used to be an async action, each dispatch built
+    // its list from the same old state, so only the last entry survived
+    // (6 files sent -> 1 entry in the history).
+    final entries = List.generate(6, (index) => _createEntry('file-$index'));
+    for (final entry in entries) {
+      service.dispatch(
+        AddHistoryEntryAction(
+          entryId: entry.id,
+          fileName: entry.fileName,
+          fileType: entry.fileType,
+          path: entry.path,
+          savedToGallery: entry.savedToGallery,
+          isMessage: entry.isMessage,
+          fileSize: entry.fileSize,
+          senderAlias: entry.senderAlias,
+          timestamp: entry.timestamp,
+          isSent: true,
+        ),
+      );
+    }
+
+    expect(service.state.length, 6);
+    expect(
+      service.state.map((entry) => entry.id).toList(),
+      entries.reversed.map((entry) => entry.id).toList(),
+    );
+    verify(persistenceService.setReceiveHistory(any)).called(6);
+  });
+
   test('Should not add an entry if disabled', () async {
     when(persistenceService.isSaveToHistory()).thenReturn(false);
 
@@ -54,7 +89,7 @@ void main() {
 
     final entry = _createEntry('1');
 
-    await service.dispatchAsync(
+    service.dispatch(
       AddHistoryEntryAction(
         entryId: entry.id,
         fileName: entry.fileName,
@@ -84,7 +119,7 @@ void main() {
 
     final entry = _createEntry('AAA');
 
-    await service.dispatchAsync(
+    service.dispatch(
       AddHistoryEntryAction(
         entryId: entry.id,
         fileName: entry.fileName,

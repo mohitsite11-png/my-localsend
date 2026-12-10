@@ -293,9 +293,9 @@ class ReceiveController {
 
   /// Stores a received inline message in the receive history.
   Future<void> _recordReceivedMessage({required String message, required String senderAlias}) async {
-    await server.ref
+    server.ref
         .redux(receiveHistoryProvider)
-        .dispatchAsync(
+        .dispatch(
           AddHistoryEntryAction(
             entryId: const Uuid().v4(),
             fileName: message,
@@ -427,9 +427,9 @@ class ReceiveController {
       );
 
       // Track it in history
-      await server.ref
+      server.ref
           .redux(receiveHistoryProvider)
-          .dispatchAsync(
+          .dispatch(
             AddHistoryEntryAction(
               entryId: fileId,
               fileName: receivingFile.desiredName!,

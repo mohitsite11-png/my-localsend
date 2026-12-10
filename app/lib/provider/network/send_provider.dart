@@ -615,24 +615,22 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
       }
 
       final isMessage = sendingFile.file.fileType == FileType.text && sendingFile.path == null && sendingFile.bytes != null;
-      unawaited(
-        ref
-            .redux(receiveHistoryProvider)
-            .dispatchAsync(
-              AddHistoryEntryAction(
-                entryId: fileId,
-                fileName: isMessage ? utf8.decode(sendingFile.bytes!, allowMalformed: true) : sendingFile.file.fileName,
-                fileType: sendingFile.file.fileType,
-                path: sendingFile.path,
-                savedToGallery: false,
-                isMessage: isMessage,
-                fileSize: sendingFile.file.size,
-                senderAlias: session.target.alias,
-                timestamp: DateTime.now().toUtc(),
-                isSent: true,
-              ),
+      ref
+          .redux(receiveHistoryProvider)
+          .dispatch(
+            AddHistoryEntryAction(
+              entryId: fileId,
+              fileName: isMessage ? utf8.decode(sendingFile.bytes!, allowMalformed: true) : sendingFile.file.fileName,
+              fileType: sendingFile.file.fileType,
+              path: sendingFile.path,
+              savedToGallery: false,
+              isMessage: isMessage,
+              fileSize: sendingFile.file.size,
+              senderAlias: session.target.alias,
+              timestamp: DateTime.now().toUtc(),
+              isSent: true,
             ),
-      );
+          );
     }
   }
 
