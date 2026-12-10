@@ -603,35 +603,43 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
   /// Stores successfully sent files and messages in the history.
   void _recordSentHistory(SendSessionState session) {
     final transfer = ref.read(fileTransferProvider);
-    final history = ref.read(receiveHistoryProvider);
 
     for (final sendingFile in session.files.values) {
-      final fileId = sendingFile.file.id;
-      if (transfer.getStatus(sessionId: session.sessionId, fileId: fileId) != FileStatus.finished) {
+      if (transfer.getStatus(sessionId: session.sessionId, fileId: sendingFile.file.id) != FileStatus.finished) {
         continue;
       }
-      if (history.any((e) => e.id == fileId)) {
-        continue;
-      }
-
-      final isMessage = sendingFile.file.fileType == FileType.text && sendingFile.path == null && sendingFile.bytes != null;
-      ref
-          .redux(receiveHistoryProvider)
-          .dispatch(
-            AddHistoryEntryAction(
-              entryId: fileId,
-              fileName: isMessage ? utf8.decode(sendingFile.bytes!, allowMalformed: true) : sendingFile.file.fileName,
-              fileType: sendingFile.file.fileType,
-              path: sendingFile.path,
-              savedToGallery: false,
-              isMessage: isMessage,
-              fileSize: sendingFile.file.size,
-              senderAlias: session.target.alias,
-              timestamp: DateTime.now().toUtc(),
-              isSent: true,
-            ),
-          );
+      _recordSentFileHistory(session, sendingFile);
     }
+  }
+
+  /// Stores one sent file in the history.
+  ///
+  /// Called as soon as a single file finishes (and again for the whole session
+  /// at the end, which is a no-op thanks to the id check), so a transfer that
+  /// fails on one file still keeps the history of all the others.
+  void _recordSentFileHistory(SendSessionState session, SendingFile sendingFile) {
+    final fileId = sendingFile.file.id;
+    if (ref.read(receiveHistoryProvider).any((e) => e.id == fileId)) {
+      return;
+    }
+
+    final isMessage = sendingFile.file.fileType == FileType.text && sendingFile.path == null && sendingFile.bytes != null;
+    ref
+        .redux(receiveHistoryProvider)
+        .dispatch(
+          AddHistoryEntryAction(
+            entryId: fileId,
+            fileName: isMessage ? utf8.decode(sendingFile.bytes!, allowMalformed: true) : sendingFile.file.fileName,
+            fileType: sendingFile.file.fileType,
+            path: sendingFile.path,
+            savedToGallery: false,
+            isMessage: isMessage,
+            fileSize: sendingFile.file.size,
+            senderAlias: session.target.alias,
+            timestamp: DateTime.now().toUtc(),
+            isSent: true,
+          ),
+        );
   }
 
   final uriContent = UriContent();
@@ -759,6 +767,12 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
                 );
             _updateForegroundServiceProgress(sessionId);
             ref.notifier(fileTransferProvider).setStatus(sessionId: sessionId, fileId: event.fileId, status: FileStatus.finished);
+            // Record it right away: the session may still fail on another file.
+            final finishedSession = state[sessionId];
+            final finishedFile = finishedSession?.files[event.fileId];
+            if (finishedSession != null && finishedFile != null) {
+              _recordSentFileHistory(finishedSession, finishedFile);
+            }
           case HttpUploadFileFailedEvent():
             _logger.warning('Error while sending file ${state[sessionId]?.files[event.fileId]?.file.fileName}: ${event.error}');
             ref.notifier(fileTransferProvider).setStatus(sessionId: sessionId, fileId: event.fileId, status: FileStatus.failed);
