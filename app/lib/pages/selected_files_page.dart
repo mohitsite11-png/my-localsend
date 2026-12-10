@@ -42,7 +42,7 @@ class SelectedFilesPage extends StatelessWidget {
                 // Remove from the end so the indexes stay valid.
                 for (var index = selectedFiles.length - 1; index >= 0; index--) {
                   final file = selectedFiles[index];
-                  if (file.path != null && sentKeys.contains(sentFileKey(fileName: file.name, fileSize: file.size))) {
+                  if (sentKeys.contains(sentFileKey(fileName: file.name, fileSize: file.size))) {
                     ref.redux(selectedSendingFilesProvider).dispatch(RemoveSelectedFileAction(index));
                   }
                 }

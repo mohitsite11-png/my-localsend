@@ -9,8 +9,8 @@ const _maxHistoryEntries = 200;
 
 /// Stable identity of a file for "already sent" detection.
 ///
-/// Android gallery picks are content URIs, so their [CrossFile.path] is often
-/// null and cannot be used for matching. Name + size is available everywhere.
+/// Android gallery picks are content URIs, so their path is often null and
+/// cannot be used for matching. Name + size is available everywhere.
 String sentFileKey({required String fileName, required int fileSize}) {
   return '${fileName.trim().toLowerCase()}|$fileSize';
 }

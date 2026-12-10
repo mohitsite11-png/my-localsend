@@ -81,7 +81,7 @@ final sendTabVmProvider = ViewProvider((ref) {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Already sent'),
         content: Text(
-          '${duplicateIndexes.length} of ${selected.length} files were already sent to ${device.alias}.\\n\\nSend only the new ones, or send everything again?',
+          '${duplicateIndexes.length} of ${selected.length} files were already sent to ${device.alias}.\n\nSend only the new ones, or send everything again?',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
@@ -223,6 +223,12 @@ final sendTabVmProvider = ViewProvider((ref) {
       }
 
       await ref
+          .notifier(sendProvider)
+          .startSession(
+            target: device,
+            files: files,
+            background: false,
+          );
     },
     onTapDeviceMultiSend: (context, device) async {
       final session = ref.read(sendProvider).values.firstWhereOrNull((s) => s.target.ip == device.ip);
