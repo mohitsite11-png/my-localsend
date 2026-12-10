@@ -135,21 +135,23 @@ class SendTab extends StatelessWidget {
                                   if (alreadySent)
                                     Positioned(
                                       left: 0,
+                                      right: 0,
                                       bottom: 0,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Colors.green.shade700,
-                                          borderRadius: BorderRadius.circular(6),
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xCC000000),
+                                          borderRadius: BorderRadius.vertical(bottom: Radius.circular(8)),
                                         ),
+                                        alignment: Alignment.center,
                                         child: const Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Icon(Icons.check, size: 11, color: Colors.white),
-                                            SizedBox(width: 2),
+                                            Icon(Icons.check_circle, size: 10, color: Color(0xFF69F0AE)),
+                                            SizedBox(width: 3),
                                             Text(
                                               'Sent',
-                                              style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.w600),
+                                              style: TextStyle(fontSize: 9, height: 1.1, color: Colors.white, fontWeight: FontWeight.w600),
                                             ),
                                           ],
                                         ),

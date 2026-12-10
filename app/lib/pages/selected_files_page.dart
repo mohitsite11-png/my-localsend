@@ -32,6 +32,23 @@ class SelectedFilesPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(t.sendTab.selection.title),
+        actions: [
+          if (alreadySentCount > 0)
+            IconButton(
+              tooltip: 'Remove already sent ($alreadySentCount)',
+              icon: const Icon(Icons.done_all),
+              color: Colors.green.shade700,
+              onPressed: () {
+                // Remove from the end so the indexes stay valid.
+                for (var index = selectedFiles.length - 1; index >= 0; index--) {
+                  final file = selectedFiles[index];
+                  if (file.path != null && sentPaths.contains(file.path)) {
+                    ref.redux(selectedSendingFilesProvider).dispatch(RemoveSelectedFileAction(index));
+                  }
+                }
+              },
+            ),
+        ],
       ),
       body: ResponsiveListView.single(
         padding: const EdgeInsets.symmetric(horizontal: 15),
@@ -54,21 +71,6 @@ class SelectedFilesPage extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (alreadySentCount > 0)
-                    TextButton.icon(
-                      style: TextButton.styleFrom(foregroundColor: Colors.green.shade700),
-                      onPressed: () {
-                        // Remove from the end so the indexes stay valid.
-                        for (var index = selectedFiles.length - 1; index >= 0; index--) {
-                          final file = selectedFiles[index];
-                          if (file.path != null && sentPaths.contains(file.path)) {
-                            ref.redux(selectedSendingFilesProvider).dispatch(RemoveSelectedFileAction(index));
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.check_circle_outline, size: 18),
-                      label: Text('Remove sent ($alreadySentCount)'),
-                    ),
                   FilledButton(
                     onPressed: () {
                       ref.redux(selectedSendingFilesProvider).dispatch(ClearSelectionAction());
@@ -119,9 +121,26 @@ class SelectedFilesPage extends StatelessWidget {
                                     ),
                                     Text(file.size.asReadableFileSize, style: Theme.of(context).textTheme.bodySmall),
                                     if (file.path != null && sentPaths.contains(file.path))
-                                      Text(
-                                        'Already sent',
-                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.green.shade700),
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 3),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                          decoration: BoxDecoration(
+                                            color: Colors.green.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(Icons.check_circle, size: 11, color: Colors.green.shade700),
+                                              const SizedBox(width: 3),
+                                              Text(
+                                                'Already sent',
+                                                style: TextStyle(fontSize: 10.5, height: 1.1, color: Colors.green.shade700, fontWeight: FontWeight.w600),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                   ],
                                 ),
