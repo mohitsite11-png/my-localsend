@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:localsend_app/gen/strings.g.dart';
+import 'package:localsend_app/provider/receive_history_provider.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:localsend_app/util/message_preview.dart';
 import 'package:localsend_app/util/native/open_file.dart';
@@ -21,6 +22,12 @@ class SelectedFilesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final ref = context.ref;
     final selectedFiles = ref.watch(selectedSendingFilesProvider);
+    final sentPaths = ref
+        .watch(receiveHistoryProvider)
+        .where((entry) => entry.isSent && entry.path != null)
+        .map((entry) => entry.path!)
+        .toSet();
+    final alreadySentCount = selectedFiles.where((file) => file.path != null && sentPaths.contains(file.path)).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -47,6 +54,21 @@ class SelectedFilesPage extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (alreadySentCount > 0)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: Colors.green.shade700),
+                      onPressed: () {
+                        // Remove from the end so the indexes stay valid.
+                        for (var index = selectedFiles.length - 1; index >= 0; index--) {
+                          final file = selectedFiles[index];
+                          if (file.path != null && sentPaths.contains(file.path)) {
+                            ref.redux(selectedSendingFilesProvider).dispatch(RemoveSelectedFileAction(index));
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.check_circle_outline, size: 18),
+                      label: Text('Remove sent ($alreadySentCount)'),
+                    ),
                   FilledButton(
                     onPressed: () {
                       ref.redux(selectedSendingFilesProvider).dispatch(ClearSelectionAction());
@@ -96,6 +118,11 @@ class SelectedFilesPage extends StatelessWidget {
                                       softWrap: false,
                                     ),
                                     Text(file.size.asReadableFileSize, style: Theme.of(context).textTheme.bodySmall),
+                                    if (file.path != null && sentPaths.contains(file.path))
+                                      Text(
+                                        'Already sent',
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.green.shade700),
+                                      ),
                                   ],
                                 ),
                               ),

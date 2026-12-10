@@ -12,6 +12,7 @@ import 'package:localsend_app/provider/file_transfer_provider.dart';
 import 'package:localsend_app/provider/network/nearby_devices_provider.dart';
 import 'package:localsend_app/provider/network/scan_facade.dart';
 import 'package:localsend_app/provider/network/send_provider.dart';
+import 'package:localsend_app/provider/receive_history_provider.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:localsend_app/provider/settings_provider.dart';
 import 'package:localsend_app/util/favorites.dart';
@@ -52,6 +53,13 @@ class SendTab extends StatelessWidget {
         final sizingInformation = SizingInformation(MediaQuery.sizeOf(context).width);
         final buttonWidth = sizingInformation.isDesktop ? BigButton.desktopWidth : BigButton.mobileWidth;
         final ref = context.ref;
+        // Files that were already sent at least once, so the selection can
+        // warn about them (matching by path, which is what the history stores).
+        final sentPaths = ref
+            .watch(receiveHistoryProvider)
+            .where((entry) => entry.isSent && entry.path != null)
+            .map((entry) => entry.path!)
+            .toSet();
         return ResponsiveListView(
           padding: EdgeInsets.zero,
           children: [
@@ -117,9 +125,38 @@ class SendTab extends StatelessWidget {
                           itemCount: vm.selectedFiles.length,
                           itemBuilder: (context, index) {
                             final file = vm.selectedFiles[index];
+                            final alreadySent = file.path != null && sentPaths.contains(file.path);
                             return Padding(
                               padding: const EdgeInsets.only(right: 10),
-                              child: SmartFileThumbnail.fromCrossFile(file),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  SmartFileThumbnail.fromCrossFile(file),
+                                  if (alreadySent)
+                                    Positioned(
+                                      left: 0,
+                                      bottom: 0,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.green.shade700,
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.check, size: 11, color: Colors.white),
+                                            SizedBox(width: 2),
+                                            Text(
+                                              'Sent',
+                                              style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.w600),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
                             );
                           },
                         ),
