@@ -15,6 +15,9 @@ class DeviceListTile extends StatelessWidget {
 
   final String? info;
   final double? progress;
+
+  /// Optional warning line shown below the device (e.g. files already sent).
+  final String? warning;
   final VoidCallback? onTap;
   final VoidCallback? onDetailsTap;
 
@@ -24,6 +27,7 @@ class DeviceListTile extends StatelessWidget {
     this.nameOverride,
     this.info,
     this.progress,
+    this.warning,
     this.onTap,
     this.onDetailsTap,
   });
@@ -78,6 +82,22 @@ class DeviceListTile extends StatelessWidget {
                 backgroundColor: badgeColor,
                 foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
                 label: device.deviceModel!,
+              ),
+            // "Already on this device" warning. Only rendered when the caller
+            // reports duplicates, so the tile looks unchanged otherwise.
+            if (warning != null)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.warning_amber_rounded, size: 16, color: Colors.orange.shade700),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      warning!,
+                      style: TextStyle(fontSize: 12, color: Colors.orange.shade700, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
               ),
           ],
         ],

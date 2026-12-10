@@ -7,6 +7,14 @@ import 'package:refena_flutter/refena_flutter.dart';
 
 const _maxHistoryEntries = 200;
 
+/// Stable identity of a file for "already sent" detection.
+///
+/// Android gallery picks are content URIs, so their [CrossFile.path] is often
+/// null and cannot be used for matching. Name + size is available everywhere.
+String sentFileKey({required String fileName, required int fileSize}) {
+  return '${fileName.trim().toLowerCase()}|$fileSize';
+}
+
 /// This provider stores the history of sent and received files and messages.
 /// It automatically saves the history to the device's storage.
 final receiveHistoryProvider = ReduxProvider<ReceiveHistoryService, List<ReceiveHistoryEntry>>((ref) {

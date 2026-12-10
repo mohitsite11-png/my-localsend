@@ -53,13 +53,15 @@ class SendTab extends StatelessWidget {
         final sizingInformation = SizingInformation(MediaQuery.sizeOf(context).width);
         final buttonWidth = sizingInformation.isDesktop ? BigButton.desktopWidth : BigButton.mobileWidth;
         final ref = context.ref;
-        // Files that were already sent at least once, so the selection can
-        // warn about them (matching by path, which is what the history stores).
-        final sentPaths = ref
-            .watch(receiveHistoryProvider)
-            .where((entry) => entry.isSent && entry.path != null)
-            .map((entry) => entry.path!)
-            .toSet();
+        // Files that were already sent, so the selection can warn about them.
+        // Matching is by name + size because Android gallery picks are content
+        // URIs and have no path.
+        final sentHistory = ref.watch(receiveHistoryProvider).where((entry) => entry.isSent);
+        final sentKeys = sentHistory.map((entry) => sentFileKey(fileName: entry.fileName, fileSize: entry.fileSize)).toSet();
+        final sentKeysByDevice = <String, Set<String>>{};
+        for (final entry in sentHistory) {
+          sentKeysByDevice.putIfAbsent(entry.senderAlias, () => <String>{}).add(sentFileKey(fileName: entry.fileName, fileSize: entry.fileSize));
+        }
         return ResponsiveListView(
           padding: EdgeInsets.zero,
           children: [
@@ -125,7 +127,7 @@ class SendTab extends StatelessWidget {
                           itemCount: vm.selectedFiles.length,
                           itemBuilder: (context, index) {
                             final file = vm.selectedFiles[index];
-                            final alreadySent = file.path != null && sentPaths.contains(file.path);
+                            final alreadySent = sentKeys.contains(sentFileKey(fileName: file.name, fileSize: file.size));
                             return Padding(
                               padding: const EdgeInsets.only(right: 10),
                               child: Stack(
@@ -251,6 +253,12 @@ class SendTab extends StatelessWidget {
               ),
             ...vm.nearbyDevices.map((device) {
               final favoriteEntry = vm.favoriteDevices.findDevice(device);
+              final deviceName = favoriteEntry?.alias ?? device.alias;
+              final deviceSentKeys = sentKeysByDevice[deviceName] ?? const <String>{};
+              final duplicateCount = vm.selectedFiles
+                  .where((file) => deviceSentKeys.contains(sentFileKey(fileName: file.name, fileSize: file.size)))
+                  .length;
+              final warning = duplicateCount > 0 ? '$duplicateCount of ${vm.selectedFiles.length} files already on this device' : null;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10, left: _horizontalPadding, right: _horizontalPadding),
                 child: Hero(
@@ -261,11 +269,13 @@ class SendTab extends StatelessWidget {
                           isFavorite: favoriteEntry != null,
                           nameOverride: favoriteEntry?.alias,
                           vm: vm,
+                          warning: warning,
                         )
                       : DeviceListTile(
                           device: device,
                           isFavorite: favoriteEntry != null,
                           nameOverride: favoriteEntry?.alias,
+                          warning: warning,
                           onDetailsTap: () async => await context.push(() => DeviceDetailsPage(device: device)),
                           onTap: () async => await vm.onTapDevice(context, device),
                         ),
@@ -560,12 +570,14 @@ class _MultiSendDeviceListTile extends StatelessWidget {
   final bool isFavorite;
   final String? nameOverride;
   final SendTabVm vm;
+  final String? warning;
 
   const _MultiSendDeviceListTile({
     required this.device,
     required this.isFavorite,
     required this.nameOverride,
     required this.vm,
+    this.warning,
   });
 
   @override
@@ -596,6 +608,7 @@ class _MultiSendDeviceListTile extends StatelessWidget {
       progress: progress,
       isFavorite: isFavorite,
       nameOverride: nameOverride,
+      warning: warning,
       onDetailsTap: () async => await context.push(() => DeviceDetailsPage(device: device)),
       onTap: () async => await vm.onTapDeviceMultiSend(context, device),
     );

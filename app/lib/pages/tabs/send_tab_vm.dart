@@ -12,6 +12,7 @@ import 'package:localsend_app/provider/local_ip_provider.dart';
 import 'package:localsend_app/provider/network/nearby_devices_provider.dart';
 import 'package:localsend_app/provider/network/scan_facade.dart';
 import 'package:localsend_app/provider/network/send_provider.dart';
+import 'package:localsend_app/provider/receive_history_provider.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:localsend_app/provider/settings_provider.dart';
 import 'package:localsend_app/widget/dialogs/add_file_dialog.dart';
@@ -54,6 +55,60 @@ final sendTabVmProvider = ViewProvider((ref) {
   final localIps = ref.watch(localIpProvider).localIps;
   final nearbyDevices = ref.watch(nearbyDevicesProvider).allDevices.values;
   final favoriteDevices = ref.watch(favoritesProvider);
+
+  /// Warns when the selection contains files that were already sent to this
+  /// device before. Matching by name + size also works for Android content
+  /// URIs, whose path is null.
+  Future<bool> resolveAlreadySent(BuildContext context, Device device) async {
+    final sentKeys = ref
+        .read(receiveHistoryProvider)
+        .where((entry) => entry.isSent && entry.senderAlias == device.alias)
+        .map((entry) => sentFileKey(fileName: entry.fileName, fileSize: entry.fileSize))
+        .toSet();
+    final selected = ref.read(selectedSendingFilesProvider);
+    final duplicateIndexes = [
+      for (var index = 0; index < selected.length; index++)
+        if (sentKeys.contains(sentFileKey(fileName: selected[index].name, fileSize: selected[index].size))) index,
+    ];
+
+    if (duplicateIndexes.isEmpty) {
+      return true;
+    }
+
+    // true = skip the duplicates, false = send everything, null = cancel.
+    final skip = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Already sent'),
+        content: Text(
+          '${duplicateIndexes.length} of ${selected.length} files were already sent to ${device.alias}.\\n\\nSend only the new ones, or send everything again?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Send all again')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: Text('Skip ${duplicateIndexes.length}')),
+        ],
+      ),
+    );
+
+    if (skip == null) {
+      return false;
+    }
+
+    if (skip) {
+      for (final index in duplicateIndexes.reversed) {
+        ref.redux(selectedSendingFilesProvider).dispatch(RemoveSelectedFileAction(index));
+      }
+      if (ref.read(selectedSendingFilesProvider).isEmpty) {
+        if (context.mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('All selected files were already sent')));
+        }
+        return false;
+      }
+    }
+
+    return true;
+  }
 
   return SendTabVm(
     sendMode: sendMode,
@@ -157,13 +212,17 @@ final sendTabVmProvider = ViewProvider((ref) {
         return;
       }
 
+      if (!await resolveAlreadySent(context, device)) {
+        return;
+      }
+
+      files = ref.read(selectedSendingFilesProvider);
+
+      if (files.isEmpty) {
+        return;
+      }
+
       await ref
-          .notifier(sendProvider)
-          .startSession(
-            target: device,
-            files: files,
-            background: false,
-          );
     },
     onTapDeviceMultiSend: (context, device) async {
       final session = ref.read(sendProvider).values.firstWhereOrNull((s) => s.target.ip == device.ip);
@@ -196,6 +255,16 @@ final sendTabVmProvider = ViewProvider((ref) {
           context: context,
           options: pickerOptions,
         );
+      }
+
+      files = ref.read(selectedSendingFilesProvider);
+
+      if (files.isEmpty) {
+        return;
+      }
+
+      if (!await resolveAlreadySent(context, device)) {
+        return;
       }
 
       files = ref.read(selectedSendingFilesProvider);

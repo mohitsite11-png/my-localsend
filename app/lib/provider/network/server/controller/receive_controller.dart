@@ -85,12 +85,16 @@ class ReceiveController {
       for (final entry in event.files.entries) entry.key: entry.value.toDart(),
     };
 
-    // Screenshots pasted from the phone's typing bar are saved to a dedicated
-    // folder on Windows, so they never mix with normal downloads.
-    if (checkPlatform([TargetPlatform.windows]) && files.length == 1) {
-      final only = files.values.single;
-      if (only.fileType == FileType.image && only.fileName.toLowerCase().startsWith('clipboard_')) {
-        destinationDir = await _windowsScreenshotsDirectory() ?? destinationDir;
+    // Windows is used as a companion for the phone: photos/screenshots and
+    // software installers get their own folders, videos and everything else
+    // stay in the normal destination folder.
+    if (checkPlatform([TargetPlatform.windows])) {
+      final routed = await _routeWindowsDestination(
+        files.values.map((f) => f.fileType).toList(),
+        files.values.map((f) => f.fileName).toList(),
+      );
+      if (routed != null) {
+        destinationDir = routed;
       }
     }
 
@@ -276,17 +280,47 @@ class ReceiveController {
     return file.fileType == FileType.image && file.fileName.toLowerCase().startsWith('clipboard_');
   }
 
-  /// Destination for screenshots pasted from the phone's typing bar on Windows.
-  /// Falls back to the normal destination when the folder cannot be created.
-  Future<String?> _windowsScreenshotsDirectory() async {
+  /// Windows companion folders. Screenshots and photos never mix with the
+  /// normal downloads, and installers stay together in "Software".
+  static const _windowsScreenshotsPath = r'D:\programs\Phone Screenshots';
+  static const _windowsSoftwarePath = r'D:\programs\Software';
+
+  /// Picks a dedicated Windows folder for a whole transfer, or null to keep the
+  /// configured destination. A transfer is only rerouted when every file fits
+  /// the same category; videos, PDFs and mixed selections stay untouched.
+  Future<String?> _routeWindowsDestination(List<FileType> types, List<String> names) async {
+    if (types.isEmpty) {
+      return null;
+    }
+
+    final allImages = types.every((type) => type == FileType.image);
+    if (allImages) {
+      return _windowsFolder(_windowsScreenshotsPath);
+    }
+
+    final allSoftware = types.every((type) => type == FileType.apk) ||
+        names.every((name) {
+          final lower = name.toLowerCase();
+          return lower.endsWith('.apk') || lower.endsWith('.exe') || lower.endsWith('.msi');
+        });
+    if (allSoftware) {
+      return _windowsFolder(_windowsSoftwarePath);
+    }
+
+    return null;
+  }
+
+  /// Creates [path] when missing. Falls back to the normal destination when the
+  /// folder cannot be created.
+  Future<String?> _windowsFolder(String path) async {
     try {
-      final dir = Directory(r'D:\programs\Screenshots');
+      final dir = Directory(path);
       if (!await dir.exists()) {
         await dir.create(recursive: true);
       }
       return dir.path;
     } catch (e) {
-      _logger.warning('Could not create the screenshots folder', e);
+      _logger.warning('Could not create the folder $path', e);
       return null;
     }
   }

@@ -22,12 +22,12 @@ class SelectedFilesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final ref = context.ref;
     final selectedFiles = ref.watch(selectedSendingFilesProvider);
-    final sentPaths = ref
+    final sentKeys = ref
         .watch(receiveHistoryProvider)
-        .where((entry) => entry.isSent && entry.path != null)
-        .map((entry) => entry.path!)
+        .where((entry) => entry.isSent)
+        .map((entry) => sentFileKey(fileName: entry.fileName, fileSize: entry.fileSize))
         .toSet();
-    final alreadySentCount = selectedFiles.where((file) => file.path != null && sentPaths.contains(file.path)).length;
+    final alreadySentCount = selectedFiles.where((file) => sentKeys.contains(sentFileKey(fileName: file.name, fileSize: file.size))).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -42,7 +42,7 @@ class SelectedFilesPage extends StatelessWidget {
                 // Remove from the end so the indexes stay valid.
                 for (var index = selectedFiles.length - 1; index >= 0; index--) {
                   final file = selectedFiles[index];
-                  if (file.path != null && sentPaths.contains(file.path)) {
+                  if (file.path != null && sentKeys.contains(sentFileKey(fileName: file.name, fileSize: file.size))) {
                     ref.redux(selectedSendingFilesProvider).dispatch(RemoveSelectedFileAction(index));
                   }
                 }
@@ -120,7 +120,7 @@ class SelectedFilesPage extends StatelessWidget {
                                       softWrap: false,
                                     ),
                                     Text(file.size.asReadableFileSize, style: Theme.of(context).textTheme.bodySmall),
-                                    if (file.path != null && sentPaths.contains(file.path))
+                                    if (sentKeys.contains(sentFileKey(fileName: file.name, fileSize: file.size)))
                                       Padding(
                                         padding: const EdgeInsets.only(top: 3),
                                         child: Container(
