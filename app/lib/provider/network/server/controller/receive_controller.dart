@@ -283,7 +283,7 @@ class ReceiveController {
   /// Windows companion folders. Screenshots and photos never mix with the
   /// normal downloads, and installers stay together in "Software".
   static const _windowsScreenshotsPath = r'D:\programs\Phone Screenshots';
-  static const _windowsSoftwarePath = r'D:\programs\Software';
+  static const _windowsSoftwarePath = r'D:\programs\SOFTWARES';
 
   /// Picks a dedicated Windows folder for a whole transfer, or null to keep the
   /// configured destination. A transfer is only rerouted when every file fits
